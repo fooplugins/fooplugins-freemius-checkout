@@ -608,7 +608,7 @@
 	    }
 
 	    static #getCtaLocation(link){
-		    const allowed = ["product_pricing_card", "product_pricing_sticky", "compare_hero", "compare_table", "compare_plan_section", "trial", "other"];
+		    const allowed = ["product_pricing_card", "product_pricing_sticky", "compare_hero", "compare_table", "compare_plan_section", "plan_advisor_result", "trial", "other"];
 		    const location = link && link.dataset ? String(link.dataset.checkoutLocation || "").trim().toLowerCase() : "";
 		    return allowed.indexOf(location) !== -1 ? location : "other";
 	    }

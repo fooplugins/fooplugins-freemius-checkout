@@ -16,6 +16,8 @@ Once activated, the plugin hooks up all anchor tags that point to Freemius Check
 - Confirms that the checkout iframe is visibly rendered before reporting a successful open
 - Redirects the current page to the original hosted checkout URL if loading, handler creation, modal opening, or rendering fails
 - Emits checkout attempt, visible-open, failure, and cancellation diagnostics through browser events for Conversion Bridge
+- Creates and validates the five baseline FooGallery Plan Advisor funnel events in the Conversion Bridge admin tab
+- Creates and validates documentation CTA impression and click events emitted by the FooPlugins FSE Companion plugin
 - Configurable success URL after purchase (global or per product)
 - After purchase tracking : Google Analytics 4 and Facebook Pixel
 - Supports URL's with trials and coupons
@@ -85,7 +87,7 @@ Known CTA locations can be reported with a controlled attribute:
 >Buy</a>
 ```
 
-Supported values are `product_pricing_card`, `product_pricing_sticky`, `compare_hero`, `compare_table`, `compare_plan_section`, and `trial`. Untagged or unknown values are reported as `other`.
+Supported values are `product_pricing_card`, `product_pricing_sticky`, `compare_hero`, `compare_table`, `compare_plan_section`, `plan_advisor_result`, and `trial`. Untagged or unknown values are reported as `other`.
 
 ### Freemius Documentation
 

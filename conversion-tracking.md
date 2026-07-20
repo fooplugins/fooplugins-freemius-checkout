@@ -128,6 +128,10 @@ Conversion Bridge custom events should listen to the product-scoped event names.
 
 The four `fooplugins_checkout_*` reliability events are global and are emitted once per lifecycle transition. Conversion Bridge should listen to their exact unscoped names so diagnostics are not duplicated for every product.
 
+The checkout plugin also creates and validates five FooGallery Plan Advisor listeners without emitting duplicate advisor or checkout events: `foogallery_plan_advisor_prompt_shown`, `foogallery_plan_advisor_opened`, `foogallery_plan_advisor_struggle_detected`, `foogallery_plan_advisor_recommended`, and `foogallery_plan_advisor_plan_selected`. The advisor plugin remains the event source.
+
+The checkout plugin also creates and validates `docs_cta_impression` and `docs_cta_click` listeners for the documentation commercial bridge. The FooPlugins FSE Companion plugin remains the event source; the checkout plugin only manages the corresponding Conversion Bridge listener configuration.
+
 ## Reliability Diagnostic Payload
 
 All four diagnostics include `attempt_id`, numeric `product_id`, numeric `plan_id`, numeric `licenses`, `billing_cycle`, boolean `is_trial`, controlled `cta_location`, and `checkout_mode=modal`. Opened adds `checkout_load_ms`; failure adds `failure_stage`, `error_code`, and `checkout_load_ms`; cancellation adds `checkout_open_duration_ms`.
@@ -207,7 +211,7 @@ The thank-you event is only dispatched when the current path matches the configu
 
 Create a Conversion Bridge custom event for each lifecycle event you want to track.
 
-The plugin includes an admin setup page at Settings > Freemius Checkout. Its global diagnostics panel creates and validates the four reliability events once. The product panel continues to create and validate the existing product-scoped ecommerce events.
+The plugin includes an admin setup page at Settings > Freemius Checkout. Its global diagnostics panel creates and validates the four reliability events once, its FooGallery Plan Advisor panel creates and validates the five baseline advisor funnel events, and its Documentation CTA bridge panel creates and validates the impression and click events. The product panel continues to create and validate the existing product-scoped ecommerce events.
 
 Required baseline for a product such as FooGallery:
 
@@ -221,6 +225,12 @@ Required baseline for a product such as FooGallery:
 Use only one event as the real GA4 `purchase` event. If purchase completion is defined as "the user reached the purchase thank-you page", use the product-scoped thank-you event, for example `foogallery_freemius_purchase_thank_you_viewed`, as `purchase` and keep the product-scoped confirmed event, for example `foogallery_freemius_purchase_confirmed`, as a custom diagnostic event. Mapping both as `purchase` will double count revenue.
 
 Register aggregate GA4 dimensions for `product_id`, `plan_id`, `licenses`, `cta_location`, `checkout_mode`, `failure_stage`, and `is_trial`, plus a custom metric for `checkout_load_ms`. Leave `attempt_id`, `error_code`, and open duration unregistered. Build the reliability funnel from `fooplugins_checkout_attempt` to `fooplugins_checkout_opened` to the existing valid `purchase` event.
+
+For advisor reporting, register only the low-cardinality fields needed for analysis, such as `advisor_version`, `open_reason`, `checkout_plan_slug`, `recommendation_reason`, `struggle_score`, `struggle_signals`, and `cta_location`. Send `advisor_session_id` for debugging and journey reconstruction, but do not register it as a GA4 custom dimension.
+
+The advisor CTA uses `cta_location=plan_advisor_result`. This allows the existing checkout attempt, opened, failed, and cancelled diagnostics to isolate advisor-assisted checkout activity without creating parallel checkout lifecycle events. Advisor recommendation events expose `checkout_plan_slug` values that match the checkout plugin's canonical `plan_slug` values.
+
+For documentation CTA reporting, use `source_page`, `feature`, `required_plan`, `experiment`, and `cta_action` to compare impression-to-click rates by module placement and purpose. Keep `destination` available in the event payload for link diagnostics, but do not register the full URL as a GA4 custom dimension. Do not configure a second GA4 sender for the matching `dataLayer` events when Conversion Bridge already forwards them, or the CTA events will be counted twice.
 
 ### Custom Parameters
 
