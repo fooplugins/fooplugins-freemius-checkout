@@ -85,7 +85,7 @@ Known CTA locations can be reported with a controlled attribute:
 >Buy</a>
 ```
 
-Supported values are `product_pricing_card`, `compare_hero`, `compare_table`, `compare_plan_section`, and `trial`. Untagged or unknown values are reported as `other`.
+Supported values are `product_pricing_card`, `product_pricing_sticky`, `compare_hero`, `compare_table`, `compare_plan_section`, and `trial`. Untagged or unknown values are reported as `other`.
 
 ### Freemius Documentation
 
