@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Freemius Checkout Plugin
  * Description: A plugin for Freemius checkout.
- * Version:     2.1.2
+ * Version:     2.1.3
  * Author:      Brad Vincent
  * License:     GPL-2.0+
  * License URI: http://www.gnu.org/licenses/gpl-2.0.txt
@@ -10,7 +10,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-DEFINE( 'FOOPLUGINS_FREEMIUS_CHECKOUT_VERSION', '2.1.2' );
+DEFINE( 'FOOPLUGINS_FREEMIUS_CHECKOUT_VERSION', '2.1.3' );
 DEFINE( 'FOOPLUGINS_FREEMIUS_CHECKOUT_SCRIPT_HANDLE', 'fooplugins-freemius-checkout' );
 define( 'FOOPLUGINS_FREEMIUS_CHECKOUT_URL', plugin_dir_url( __FILE__ ) );
 define( 'FOOPLUGINS_FREEMIUS_CHECKOUT_DEFAULTS_OPTION', 'fooplugins_freemius_checkout_defaults' );
@@ -196,9 +196,9 @@ function fooplugins_freemius_checkout_get_config() {
 			[
 				'product_id' => 34487,
 				'public_key' => "pk_b9faee649b5c7071d89307fe911df",
-				'product_name' => "FooGallery Agency Bundle",
-				'product_slug' => "foogallery-agency-bundle",
-				'default_plan' => "pro",
+				'product_name' => "FooGallery Bundle",
+				'product_slug' => "foogallery-bundle",
+				'default_plan' => "agency",
 			]
 		],
 		'success_url'        => site_url("/purchase-thanks/"),
