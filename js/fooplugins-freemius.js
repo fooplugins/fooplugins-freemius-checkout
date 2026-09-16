@@ -1189,6 +1189,22 @@
 		    }));
 	    }
 
+	    static #getPurchaseTrackingMissingFields(detail){
+		    const missing = [];
+		    const transactionId = detail && isString(detail.transaction_id) ? detail.transaction_id.trim() : "";
+		    const currency = detail && isString(detail.currency) ? detail.currency.trim().toUpperCase() : "";
+		    const value = detail ? detail.value : undefined;
+		    const numericValue = typeof value === "number" || (isString(value) && value.trim() !== "") ? Number(value) : NaN;
+
+		    if (!transactionId) missing.push("transaction_id");
+		    if (!/^[A-Z]{3}$/.test(currency)) missing.push("currency");
+		    if (!Number.isFinite(numericValue) || numericValue < 0){
+			    missing.push("value");
+		    }
+
+		    return missing;
+	    }
+
 	    static #dispatchThankYouEvent(){
 		    if (this.#THANK_YOU_DISPATCHED) return;
 		    const detail = this.#getThankYouDetailFromUrl();
@@ -1203,6 +1219,17 @@
 				    // Storage can be disabled by browser privacy settings.
 			    }
 		    }
+		    const missingFields = this.#getPurchaseTrackingMissingFields(detail);
+		    if (missingFields.length){
+			    this.#dispatchTrackingEvent(
+				    "freemius_purchase_tracking_incomplete",
+				    this.#buildEventDetail(detail, "purchase_tracking_incomplete", {
+					    missing_fields: missingFields.join(",")
+				    })
+			    );
+			    return;
+		    }
+
 		    this.#dispatchTrackingEvent("freemius_purchase_thank_you_viewed", detail);
 	    }
     }

@@ -18,6 +18,8 @@ Once activated, the plugin hooks up all anchor tags that point to Freemius Check
 - Emits checkout attempt, visible-open, failure, and cancellation diagnostics through browser events for Conversion Bridge
 - Creates and validates the five baseline FooGallery Plan Advisor funnel events in the Conversion Bridge admin tab
 - Creates and validates documentation CTA impression and click events emitted by the FooPlugins FSE Companion plugin
+- Creates and validates pricing-plan selection plus verified CTA-destination events emitted by the FooPlugins FSE theme
+- Emits GA4 `purchase` only when the thank-you payload has a transaction ID, currency, and numeric value; incomplete payloads become a separate diagnostic event
 - Configurable success URL after purchase (global or per product)
 - After purchase tracking : Google Analytics 4 and Facebook Pixel
 - Supports URL's with trials and coupons
