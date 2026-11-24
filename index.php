@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Freemius Checkout Plugin
  * Description: A plugin for Freemius checkout.
- * Version:     2.1.4
+ * Version:     2.1.5
  * Author:      Brad Vincent
  * License:     GPL-2.0+
  * License URI: http://www.gnu.org/licenses/gpl-2.0.txt
@@ -10,7 +10,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-DEFINE( 'FOOPLUGINS_FREEMIUS_CHECKOUT_VERSION', '2.1.4' );
+DEFINE( 'FOOPLUGINS_FREEMIUS_CHECKOUT_VERSION', '2.1.5' );
 DEFINE( 'FOOPLUGINS_FREEMIUS_CHECKOUT_SCRIPT_HANDLE', 'fooplugins-freemius-checkout' );
 define( 'FOOPLUGINS_FREEMIUS_CHECKOUT_URL', plugin_dir_url( __FILE__ ) );
 define( 'FOOPLUGINS_FREEMIUS_CHECKOUT_DEFAULTS_OPTION', 'fooplugins_freemius_checkout_defaults' );
@@ -211,11 +211,20 @@ function fooplugins_freemius_checkout_get_config() {
 // Register Freemius Scripts the correct way
 function fooplugins_wp_enqueue_scripts() {
 	$plugin_config = fooplugins_freemius_checkout_get_config();
+	$dependencies = array();
+	if ( function_exists( 'fooplugins_experiments' ) && 'capture' === fooplugins_experiments()->mode() ) {
+		$plugin_config['experiment_capture'] = array(
+			'start' => rest_url( 'fooplugins-experiments/v1/checkout/start' ),
+			'callback' => rest_url( 'fooplugins-experiments/v1/checkout/callback' ),
+		);
+		wp_register_script( 'fooplugins-experiment-checkout-capture', FOOPLUGINS_FREEMIUS_CHECKOUT_URL . 'js/experiment-capture.js', array(), FOOPLUGINS_FREEMIUS_CHECKOUT_VERSION, true );
+		$dependencies[] = 'fooplugins-experiment-checkout-capture';
+	}
 
 	wp_register_script(
 		FOOPLUGINS_FREEMIUS_CHECKOUT_SCRIPT_HANDLE,
 		FOOPLUGINS_FREEMIUS_CHECKOUT_URL . 'js/fooplugins-freemius.js',
-		array(),
+		$dependencies,
 		FOOPLUGINS_FREEMIUS_CHECKOUT_VERSION,
 		true);
 

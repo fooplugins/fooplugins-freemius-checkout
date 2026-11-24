@@ -350,6 +350,9 @@
 	    static init(options){
 		    const self = this;
 		    if (options) self.configure(options);
+		    if (window.FooExperimentCapture && self.options.experiment_capture){
+			    try { window.FooExperimentCapture.resume(self.options.experiment_capture); } catch (error){}
+		    }
 		    self.#dispatchThankYouEvent();
 		    const links = document.querySelectorAll(self.options.selector);
 		    const pageCoupon = self.#getPageCoupon();
@@ -697,6 +700,9 @@
 		    attempt.state = "opened";
 		    attempt.opened_at = this.#now();
 		    this.#cleanupAttempt(attempt);
+		    if (window.FooExperimentCapture && this.options.experiment_capture){
+			    try { window.FooExperimentCapture.start(this.options.experiment_capture, attempt.context); } catch (error){}
+		    }
 		    const loadMs = Math.max(0, Math.round(attempt.opened_at - attempt.started_at));
 		    this.#dispatchDiagnosticEvent(
 			    "fooplugins_checkout_opened",
@@ -1080,6 +1086,7 @@
 	    }
 
 	    static #handlePurchaseCompleted(plugin, context, response){
+		    if (window.FooExperimentCapture){ try { window.FooExperimentCapture.complete(context, response); } catch (error){} }
 		    const detail = this.#buildPurchaseContext(plugin, context, response);
 		    this.#CHECKOUT_CONTEXTS.set(context.checkout_id, context);
 		    this.#storePurchaseContext(detail);
@@ -1087,6 +1094,8 @@
 	    }
 
 	    static #handleCheckoutSuccess(plugin, context, response){
+		    let capture = null;
+		    if (window.FooExperimentCapture){ try { capture = window.FooExperimentCapture.complete(context, response); } catch (error){} }
 		    const detail = this.#buildPurchaseContext(plugin, context, response);
 		    this.#CHECKOUT_CONTEXTS.set(context.checkout_id, context);
 		    this.#storePurchaseContext(detail);
@@ -1094,7 +1103,11 @@
 
 		    const successUrl = this.#getSuccessUrl(plugin, detail);
 		    if (isString(successUrl)){
-			    location.href = successUrl;
+			    if (capture && capture.pending){
+				    Promise.race([capture.pending, new Promise(function(resolve){ window.setTimeout(resolve, 800); })]).finally(function(){ location.href = successUrl; });
+			    } else {
+				    location.href = successUrl;
+			    }
 		    }
 	    }
 
