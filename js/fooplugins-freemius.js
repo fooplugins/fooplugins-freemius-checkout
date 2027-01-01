@@ -350,6 +350,9 @@
 	    static init(options){
 		    const self = this;
 		    if (options) self.configure(options);
+		    if (window.FooExperimentCapture && self.options.experiment_capture){
+			    try { window.FooExperimentCapture.resume(self.options.experiment_capture); } catch (error){}
+		    }
 		    self.#dispatchThankYouEvent();
 		    const links = document.querySelectorAll(self.options.selector);
 		    const pageCoupon = self.#getPageCoupon();
@@ -608,7 +611,7 @@
 	    }
 
 	    static #getCtaLocation(link){
-		    const allowed = ["product_pricing_card", "compare_hero", "compare_table", "compare_plan_section", "trial", "other"];
+		    const allowed = ["product_pricing_card", "product_pricing_sticky", "compare_hero", "compare_table", "compare_plan_section", "plan_advisor_result", "trial", "other"];
 		    const location = link && link.dataset ? String(link.dataset.checkoutLocation || "").trim().toLowerCase() : "";
 		    return allowed.indexOf(location) !== -1 ? location : "other";
 	    }
@@ -697,6 +700,9 @@
 		    attempt.state = "opened";
 		    attempt.opened_at = this.#now();
 		    this.#cleanupAttempt(attempt);
+		    if (window.FooExperimentCapture && this.options.experiment_capture){
+			    try { window.FooExperimentCapture.start(this.options.experiment_capture, attempt.context); } catch (error){}
+		    }
 		    const loadMs = Math.max(0, Math.round(attempt.opened_at - attempt.started_at));
 		    this.#dispatchDiagnosticEvent(
 			    "fooplugins_checkout_opened",
@@ -1080,6 +1086,7 @@
 	    }
 
 	    static #handlePurchaseCompleted(plugin, context, response){
+		    if (window.FooExperimentCapture){ try { window.FooExperimentCapture.complete(context, response); } catch (error){} }
 		    const detail = this.#buildPurchaseContext(plugin, context, response);
 		    this.#CHECKOUT_CONTEXTS.set(context.checkout_id, context);
 		    this.#storePurchaseContext(detail);
@@ -1087,6 +1094,8 @@
 	    }
 
 	    static #handleCheckoutSuccess(plugin, context, response){
+		    let capture = null;
+		    if (window.FooExperimentCapture){ try { capture = window.FooExperimentCapture.complete(context, response); } catch (error){} }
 		    const detail = this.#buildPurchaseContext(plugin, context, response);
 		    this.#CHECKOUT_CONTEXTS.set(context.checkout_id, context);
 		    this.#storePurchaseContext(detail);
@@ -1094,7 +1103,11 @@
 
 		    const successUrl = this.#getSuccessUrl(plugin, detail);
 		    if (isString(successUrl)){
-			    location.href = successUrl;
+			    if (capture && capture.pending){
+				    Promise.race([capture.pending, new Promise(function(resolve){ window.setTimeout(resolve, 800); })]).finally(function(){ location.href = successUrl; });
+			    } else {
+				    location.href = successUrl;
+			    }
 		    }
 	    }
 
@@ -1189,6 +1202,22 @@
 		    }));
 	    }
 
+	    static #getPurchaseTrackingMissingFields(detail){
+		    const missing = [];
+		    const transactionId = detail && isString(detail.transaction_id) ? detail.transaction_id.trim() : "";
+		    const currency = detail && isString(detail.currency) ? detail.currency.trim().toUpperCase() : "";
+		    const value = detail ? detail.value : undefined;
+		    const numericValue = typeof value === "number" || (isString(value) && value.trim() !== "") ? Number(value) : NaN;
+
+		    if (!transactionId) missing.push("transaction_id");
+		    if (!/^[A-Z]{3}$/.test(currency)) missing.push("currency");
+		    if (!Number.isFinite(numericValue) || numericValue < 0){
+			    missing.push("value");
+		    }
+
+		    return missing;
+	    }
+
 	    static #dispatchThankYouEvent(){
 		    if (this.#THANK_YOU_DISPATCHED) return;
 		    const detail = this.#getThankYouDetailFromUrl();
@@ -1203,6 +1232,17 @@
 				    // Storage can be disabled by browser privacy settings.
 			    }
 		    }
+		    const missingFields = this.#getPurchaseTrackingMissingFields(detail);
+		    if (missingFields.length){
+			    this.#dispatchTrackingEvent(
+				    "freemius_purchase_tracking_incomplete",
+				    this.#buildEventDetail(detail, "purchase_tracking_incomplete", {
+					    missing_fields: missingFields.join(",")
+				    })
+			    );
+			    return;
+		    }
+
 		    this.#dispatchTrackingEvent("freemius_purchase_thank_you_viewed", detail);
 	    }
     }

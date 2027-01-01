@@ -7,6 +7,9 @@ define( 'FOOPLUGINS_FREEMIUS_CHECKOUT_CB_EVENT_ID_PREFIX', 'fooplugins_' );
 add_action( 'admin_post_fooplugins_freemius_checkout_cb_create_events', 'fooplugins_freemius_checkout_cb_create_events_action' );
 add_action( 'admin_post_fooplugins_freemius_checkout_cb_delete_event', 'fooplugins_freemius_checkout_cb_delete_event_action' );
 add_action( 'admin_post_fooplugins_freemius_checkout_cb_create_diagnostics', 'fooplugins_freemius_checkout_cb_create_diagnostics_action' );
+add_action( 'admin_post_fooplugins_freemius_checkout_cb_create_advisor_events', 'fooplugins_freemius_checkout_cb_create_advisor_events_action' );
+add_action( 'admin_post_fooplugins_freemius_checkout_cb_create_docs_cta_events', 'fooplugins_freemius_checkout_cb_create_docs_cta_events_action' );
+add_action( 'admin_post_fooplugins_freemius_checkout_cb_create_site_funnel_events', 'fooplugins_freemius_checkout_cb_create_site_funnel_events_action' );
 
 function fooplugins_freemius_checkout_cb_is_available() {
 	return function_exists( 'CB' ) && is_object( CB() ) && method_exists( CB(), 'get_option' ) && method_exists( CB(), 'update_option' );
@@ -198,6 +201,302 @@ function fooplugins_freemius_checkout_cb_get_diagnostic_matches( $events, $defin
 	return $matches;
 }
 
+function fooplugins_freemius_checkout_cb_advisor_common_parameters() {
+	return array(
+		'advisor_session_id' => '%%e.detail.advisor_session_id%%',
+		'advisor_version'    => '%%e.detail.advisor_version%%',
+		'product_slug'       => '%%e.detail.product_slug%%',
+		'page_path'          => '%%e.detail.page_path%%',
+		'struggle_score'     => '%%e.detail.struggle_score%%',
+		'struggle_signals'   => '%%e.detail.struggle_signals%%',
+	);
+}
+
+function fooplugins_freemius_checkout_cb_advisor_events() {
+	$common = fooplugins_freemius_checkout_cb_advisor_common_parameters();
+
+	return array(
+		'prompt_shown' => array(
+			'label'       => __( 'Prompt shown', 'fooplugins-freemius-checkout' ),
+			'description' => __( 'The delayed or behavior-triggered plan-advisor prompt became visible.', 'fooplugins-freemius-checkout' ),
+			'trigger'     => 'event',
+			'type'        => 'plan_advisor_prompt_shown',
+			'selector'    => 'document',
+			'event'       => 'foogallery_plan_advisor_prompt_shown',
+			'value'       => '',
+			'parameters'  => array_merge(
+				$common,
+				array( 'source' => '%%e.detail.source%%' )
+			),
+		),
+		'opened' => array(
+			'label'       => __( 'Advisor opened', 'fooplugins-freemius-checkout' ),
+			'description' => __( 'The visitor opened the plan advisor explicitly or through an automatic assistance trigger.', 'fooplugins-freemius-checkout' ),
+			'trigger'     => 'event',
+			'type'        => 'plan_advisor_opened',
+			'selector'    => 'document',
+			'event'       => 'foogallery_plan_advisor_opened',
+			'value'       => '',
+			'parameters'  => array_merge(
+				$common,
+				array(
+					'source'      => '%%e.detail.source%%',
+					'open_reason' => '%%e.detail.open_reason%%',
+				)
+			),
+		),
+		'struggle_detected' => array(
+			'label'       => __( 'Struggle detected', 'fooplugins-freemius-checkout' ),
+			'description' => __( 'The visitor accumulated enough distinct pricing-friction signals to qualify for assistance.', 'fooplugins-freemius-checkout' ),
+			'trigger'     => 'event',
+			'type'        => 'plan_advisor_struggle_detected',
+			'selector'    => 'document',
+			'event'       => 'foogallery_plan_advisor_struggle_detected',
+			'value'       => '',
+			'parameters'  => array_merge(
+				$common,
+				array( 'source' => '%%e.detail.source%%' )
+			),
+		),
+		'recommended' => array(
+			'label'       => __( 'Plan recommended', 'fooplugins-freemius-checkout' ),
+			'description' => __( 'The advisor displayed a Starter, Expert, or Commerce recommendation.', 'fooplugins-freemius-checkout' ),
+			'trigger'     => 'event',
+			'type'        => 'plan_advisor_recommended',
+			'selector'    => 'document',
+			'event'       => 'foogallery_plan_advisor_recommended',
+			'value'       => '',
+			'parameters'  => array_merge(
+				$common,
+				array(
+					'plan_slug'             => '%%e.detail.plan_slug%%',
+					'checkout_plan_slug'    => '%%e.detail.checkout_plan_slug%%',
+					'recommendation_reason' => '%%e.detail.recommendation_reason%%',
+				)
+			),
+		),
+		'plan_selected' => array(
+			'label'       => __( 'Recommended plan selected', 'fooplugins-freemius-checkout' ),
+			'description' => __( 'The visitor selected the checkout CTA in the advisor result card.', 'fooplugins-freemius-checkout' ),
+			'trigger'     => 'event',
+			'type'        => 'plan_advisor_plan_selected',
+			'selector'    => 'document',
+			'event'       => 'foogallery_plan_advisor_plan_selected',
+			'value'       => '',
+			'parameters'  => array_merge(
+				$common,
+				array(
+					'plan_slug'          => '%%e.detail.plan_slug%%',
+					'checkout_plan_slug' => '%%e.detail.checkout_plan_slug%%',
+					'source'             => '%%e.detail.source%%',
+					'cta_location'       => '%%e.detail.cta_location%%',
+				)
+			),
+		),
+	);
+}
+
+function fooplugins_freemius_checkout_cb_advisor_event_id( $requirement, $definition ) {
+	return FOOPLUGINS_FREEMIUS_CHECKOUT_CB_EVENT_ID_PREFIX . md5( 'advisor|' . $requirement . '|' . $definition['event'] );
+}
+
+function fooplugins_freemius_checkout_cb_build_advisor_event( $requirement, $definition ) {
+	return array(
+		'id'         => fooplugins_freemius_checkout_cb_advisor_event_id( $requirement, $definition ),
+		'trigger'    => $definition['trigger'],
+		'type'       => $definition['type'],
+		'selector'   => $definition['selector'],
+		'event'      => $definition['event'],
+		'label'      => 'FooGallery Plan Advisor - ' . $definition['label'],
+		'value'      => $definition['value'],
+		'parameters' => $definition['parameters'],
+	);
+}
+
+function fooplugins_freemius_checkout_cb_get_advisor_matches( $events, $definitions ) {
+	$matches = array_fill_keys( array_keys( $definitions ), array() );
+	foreach ( $events as $index => $event ) {
+		$normalized = function_exists( 'cb_normalize_custom_event' ) ? cb_normalize_custom_event( $event ) : $event;
+		foreach ( $definitions as $requirement => $definition ) {
+			$owned_id  = ! empty( $normalized['id'] ) && fooplugins_freemius_checkout_cb_advisor_event_id( $requirement, $definition ) === $normalized['id'];
+			$same_event = ! empty( $normalized['event'] ) && $definition['event'] === $normalized['event'];
+			if ( $owned_id || $same_event ) {
+				$matches[ $requirement ][] = array(
+					'index' => $index,
+					'event' => $normalized,
+				);
+			}
+		}
+	}
+	return $matches;
+}
+
+function fooplugins_freemius_checkout_cb_docs_cta_common_parameters() {
+	return array(
+		'experiment'    => '%%e.detail.experiment%%',
+		'source_page'   => '%%e.detail.source_page%%',
+		'feature'       => '%%e.detail.feature%%',
+		'required_plan' => '%%e.detail.required_plan%%',
+	);
+}
+
+function fooplugins_freemius_checkout_cb_docs_cta_events() {
+	$common = fooplugins_freemius_checkout_cb_docs_cta_common_parameters();
+
+	return array(
+		'impression' => array(
+			'label'       => __( 'CTA impression', 'fooplugins-freemius-checkout' ),
+			'description' => __( 'A documentation commercial bridge reached its 35 percent visibility threshold.', 'fooplugins-freemius-checkout' ),
+			'trigger'     => 'event',
+			'type'        => 'docs_cta_impression',
+			'selector'    => 'document',
+			'event'       => 'docs_cta_impression',
+			'value'       => '',
+			'parameters'  => array_merge(
+				$common,
+				array( 'module' => '%%e.detail.module%%' )
+			),
+		),
+		'click' => array(
+			'label'       => __( 'CTA click', 'fooplugins-freemius-checkout' ),
+			'description' => __( 'A visitor selected a demo or plan link in a documentation commercial bridge.', 'fooplugins-freemius-checkout' ),
+			'trigger'     => 'event',
+			'type'        => 'docs_cta_click',
+			'selector'    => 'document',
+			'event'       => 'docs_cta_click',
+			'value'       => '',
+			'parameters'  => array_merge(
+				$common,
+				array(
+					'cta_action'  => '%%e.detail.cta_action%%',
+					'destination' => '%%e.detail.destination%%',
+				)
+			),
+		),
+	);
+}
+
+function fooplugins_freemius_checkout_cb_docs_cta_event_id( $requirement, $definition ) {
+	return FOOPLUGINS_FREEMIUS_CHECKOUT_CB_EVENT_ID_PREFIX . md5( 'docs_cta|' . $requirement . '|' . $definition['event'] );
+}
+
+function fooplugins_freemius_checkout_cb_build_docs_cta_event( $requirement, $definition ) {
+	return array(
+		'id'         => fooplugins_freemius_checkout_cb_docs_cta_event_id( $requirement, $definition ),
+		'trigger'    => $definition['trigger'],
+		'type'       => $definition['type'],
+		'selector'   => $definition['selector'],
+		'event'      => $definition['event'],
+		'label'      => 'Documentation CTA - ' . $definition['label'],
+		'value'      => $definition['value'],
+		'parameters' => $definition['parameters'],
+	);
+}
+
+function fooplugins_freemius_checkout_cb_get_docs_cta_matches( $events, $definitions ) {
+	$matches = array_fill_keys( array_keys( $definitions ), array() );
+	foreach ( $events as $index => $event ) {
+		$normalized = function_exists( 'cb_normalize_custom_event' ) ? cb_normalize_custom_event( $event ) : $event;
+		foreach ( $definitions as $requirement => $definition ) {
+			$owned_id  = ! empty( $normalized['id'] ) && fooplugins_freemius_checkout_cb_docs_cta_event_id( $requirement, $definition ) === $normalized['id'];
+			$same_event = ! empty( $normalized['event'] ) && $definition['event'] === $normalized['event'];
+			if ( $owned_id || $same_event ) {
+				$matches[ $requirement ][] = array(
+					'index' => $index,
+					'event' => $normalized,
+				);
+			}
+		}
+	}
+	return $matches;
+}
+
+function fooplugins_freemius_checkout_cb_site_funnel_events() {
+	return array(
+		'plan_selected' => array(
+			'label'       => __( 'Pricing plan selected', 'fooplugins-freemius-checkout' ),
+			'description' => __( 'A visitor selected a plan CTA in a linked pricing-card block.', 'fooplugins-freemius-checkout' ),
+			'trigger'     => 'event',
+			'type'        => 'plan_selected',
+			'selector'    => 'document',
+			'event'       => 'plan_selected',
+			'value'       => '',
+			'parameters'  => array(
+				'plan'          => '%%e.detail.plan%%',
+				'plan_key'      => '%%e.detail.plan_key%%',
+				'offer_key'     => '%%e.detail.offer_key%%',
+				'billing_cycle' => '%%e.detail.billing_cycle%%',
+				'product_slug'  => '%%e.detail.product_slug%%',
+				'source'        => '%%e.detail.source%%',
+				'experiment'    => '%%e.detail.experiment%%',
+			),
+		),
+		'cta_destination_visible' => array(
+			'label'       => __( 'CTA destination visible', 'fooplugins-freemius-checkout' ),
+			'description' => __( 'A same-page product CTA reached its demo or pricing destination.', 'fooplugins-freemius-checkout' ),
+			'trigger'     => 'event',
+			'type'        => 'cta_destination_visible',
+			'selector'    => 'document',
+			'event'       => 'cta_destination_visible',
+			'value'       => '',
+			'parameters'  => array(
+				'cta_label'   => '%%e.detail.cta_label%%',
+				'destination' => '%%e.detail.destination%%',
+				'source_page' => '%%e.detail.source_page%%',
+			),
+		),
+		'cta_destination_timeout' => array(
+			'label'       => __( 'CTA destination timeout', 'fooplugins-freemius-checkout' ),
+			'description' => __( 'A same-page product CTA did not make its target visible within the verification window.', 'fooplugins-freemius-checkout' ),
+			'trigger'     => 'event',
+			'type'        => 'cta_destination_timeout',
+			'selector'    => 'document',
+			'event'       => 'cta_destination_timeout',
+			'value'       => '',
+			'parameters'  => array(
+				'cta_label'   => '%%e.detail.cta_label%%',
+				'destination' => '%%e.detail.destination%%',
+				'source_page' => '%%e.detail.source_page%%',
+			),
+		),
+	);
+}
+
+function fooplugins_freemius_checkout_cb_site_funnel_event_id( $requirement, $definition ) {
+	return FOOPLUGINS_FREEMIUS_CHECKOUT_CB_EVENT_ID_PREFIX . md5( 'site_funnel|' . $requirement . '|' . $definition['event'] );
+}
+
+function fooplugins_freemius_checkout_cb_build_site_funnel_event( $requirement, $definition ) {
+	return array(
+		'id'         => fooplugins_freemius_checkout_cb_site_funnel_event_id( $requirement, $definition ),
+		'trigger'    => $definition['trigger'],
+		'type'       => $definition['type'],
+		'selector'   => $definition['selector'],
+		'event'      => $definition['event'],
+		'label'      => 'FooPlugins site funnel - ' . $definition['label'],
+		'value'      => $definition['value'],
+		'parameters' => $definition['parameters'],
+	);
+}
+
+function fooplugins_freemius_checkout_cb_get_site_funnel_matches( $events, $definitions ) {
+	$matches = array_fill_keys( array_keys( $definitions ), array() );
+	foreach ( $events as $index => $event ) {
+		$normalized = function_exists( 'cb_normalize_custom_event' ) ? cb_normalize_custom_event( $event ) : $event;
+		foreach ( $definitions as $requirement => $definition ) {
+			$owned_id  = ! empty( $normalized['id'] ) && fooplugins_freemius_checkout_cb_site_funnel_event_id( $requirement, $definition ) === $normalized['id'];
+			$same_event = ! empty( $normalized['event'] ) && $definition['event'] === $normalized['event'];
+			if ( $owned_id || $same_event ) {
+				$matches[ $requirement ][] = array(
+					'index' => $index,
+					'event' => $normalized,
+				);
+			}
+		}
+	}
+	return $matches;
+}
+
 function fooplugins_freemius_checkout_cb_required_events( $product ) {
 	$product_slug = $product['product_slug'];
 
@@ -236,6 +535,19 @@ function fooplugins_freemius_checkout_cb_required_events( $product ) {
 			'event'       => fooplugins_freemius_checkout_cb_event_name( $product_slug, 'freemius_purchase_confirmed' ),
 			'value'       => '',
 			'parameters'  => fooplugins_freemius_checkout_cb_purchase_parameters( $product ),
+		),
+		'purchase_tracking_incomplete' => array(
+			'label'       => __( 'Incomplete purchase tracking', 'fooplugins-freemius-checkout' ),
+			'description' => __( 'Diagnostic event used when the thank-you payload is missing a required GA4 purchase field.', 'fooplugins-freemius-checkout' ),
+			'trigger'     => 'event',
+			'type'        => 'purchase_tracking_incomplete',
+			'selector'    => 'document',
+			'event'       => fooplugins_freemius_checkout_cb_event_name( $product_slug, 'freemius_purchase_tracking_incomplete' ),
+			'value'       => '',
+			'parameters'  => array_merge(
+				fooplugins_freemius_checkout_cb_common_parameters( $product ),
+				array( 'missing_fields' => '%%e.detail.missing_fields%%' )
+			),
 		),
 		'thank_you_purchase' => array(
 			'label'       => __( 'Thank-you purchase', 'fooplugins-freemius-checkout' ),
@@ -426,6 +738,87 @@ function fooplugins_freemius_checkout_cb_create_diagnostics_action() {
 	fooplugins_freemius_checkout_cb_redirect( '', $created ? 'created' : 'none-created', $created );
 }
 
+function fooplugins_freemius_checkout_cb_create_advisor_events_action() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'You do not have permission to manage plan-advisor events.', 'fooplugins-freemius-checkout' ) );
+	}
+
+	check_admin_referer( 'fooplugins_freemius_checkout_cb_create_advisor_events' );
+	if ( ! fooplugins_freemius_checkout_cb_is_available() ) {
+		fooplugins_freemius_checkout_cb_redirect( '', 'error' );
+	}
+
+	$events      = fooplugins_freemius_checkout_cb_get_custom_events();
+	$definitions = fooplugins_freemius_checkout_cb_advisor_events();
+	$matches     = fooplugins_freemius_checkout_cb_get_advisor_matches( $events, $definitions );
+	$created     = 0;
+
+	foreach ( $definitions as $requirement => $definition ) {
+		if ( ! empty( $matches[ $requirement ] ) ) {
+			continue;
+		}
+		$events[] = fooplugins_freemius_checkout_cb_build_advisor_event( $requirement, $definition );
+		$created++;
+	}
+
+	fooplugins_freemius_checkout_cb_update_custom_events( $events );
+	fooplugins_freemius_checkout_cb_redirect( '', $created ? 'created' : 'none-created', $created );
+}
+
+function fooplugins_freemius_checkout_cb_create_docs_cta_events_action() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'You do not have permission to manage documentation CTA events.', 'fooplugins-freemius-checkout' ) );
+	}
+
+	check_admin_referer( 'fooplugins_freemius_checkout_cb_create_docs_cta_events' );
+	if ( ! fooplugins_freemius_checkout_cb_is_available() ) {
+		fooplugins_freemius_checkout_cb_redirect( '', 'error' );
+	}
+
+	$events      = fooplugins_freemius_checkout_cb_get_custom_events();
+	$definitions = fooplugins_freemius_checkout_cb_docs_cta_events();
+	$matches     = fooplugins_freemius_checkout_cb_get_docs_cta_matches( $events, $definitions );
+	$created     = 0;
+
+	foreach ( $definitions as $requirement => $definition ) {
+		if ( ! empty( $matches[ $requirement ] ) ) {
+			continue;
+		}
+		$events[] = fooplugins_freemius_checkout_cb_build_docs_cta_event( $requirement, $definition );
+		$created++;
+	}
+
+	fooplugins_freemius_checkout_cb_update_custom_events( $events );
+	fooplugins_freemius_checkout_cb_redirect( '', $created ? 'created' : 'none-created', $created );
+}
+
+function fooplugins_freemius_checkout_cb_create_site_funnel_events_action() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'You do not have permission to manage site-funnel events.', 'fooplugins-freemius-checkout' ) );
+	}
+
+	check_admin_referer( 'fooplugins_freemius_checkout_cb_create_site_funnel_events' );
+	if ( ! fooplugins_freemius_checkout_cb_is_available() ) {
+		fooplugins_freemius_checkout_cb_redirect( '', 'error' );
+	}
+
+	$events      = fooplugins_freemius_checkout_cb_get_custom_events();
+	$definitions = fooplugins_freemius_checkout_cb_site_funnel_events();
+	$matches     = fooplugins_freemius_checkout_cb_get_site_funnel_matches( $events, $definitions );
+	$created     = 0;
+
+	foreach ( $definitions as $requirement => $definition ) {
+		if ( ! empty( $matches[ $requirement ] ) ) {
+			continue;
+		}
+		$events[] = fooplugins_freemius_checkout_cb_build_site_funnel_event( $requirement, $definition );
+		$created++;
+	}
+
+	fooplugins_freemius_checkout_cb_update_custom_events( $events );
+	fooplugins_freemius_checkout_cb_redirect( '', $created ? 'created' : 'none-created', $created );
+}
+
 function fooplugins_freemius_checkout_cb_delete_event_action() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		wp_die( esc_html__( 'You do not have permission to manage these events.', 'fooplugins-freemius-checkout' ) );
@@ -543,8 +936,227 @@ function fooplugins_freemius_checkout_cb_render_diagnostics_panel() {
 	<?php
 }
 
+function fooplugins_freemius_checkout_cb_render_advisor_panel() {
+	$definitions = fooplugins_freemius_checkout_cb_advisor_events();
+	$events      = fooplugins_freemius_checkout_cb_get_custom_events();
+	$matches     = fooplugins_freemius_checkout_cb_get_advisor_matches( $events, $definitions );
+	$missing     = fooplugins_freemius_checkout_cb_count_missing( $matches );
+	?>
+	<div class="fooplugins-freemius-cb__panel">
+		<h2><?php esc_html_e( 'FooGallery Plan Advisor funnel', 'fooplugins-freemius-checkout' ); ?></h2>
+		<p><?php esc_html_e( 'These five events measure prompt exposure, advisor opens, detected pricing friction, completed recommendations, and recommended-plan selections. Checkout attempts and visible modal opens remain owned by the global checkout diagnostics.', 'fooplugins-freemius-checkout' ); ?></p>
+
+		<?php if ( ! fooplugins_freemius_checkout_cb_is_available() ) : ?>
+			<div class="notice notice-error inline"><p><?php esc_html_e( 'Conversion Bridge is not active or is not loaded.', 'fooplugins-freemius-checkout' ); ?></p></div>
+		<?php elseif ( $missing > 0 ) : ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<?php wp_nonce_field( 'fooplugins_freemius_checkout_cb_create_advisor_events' ); ?>
+				<input type="hidden" name="action" value="fooplugins_freemius_checkout_cb_create_advisor_events" />
+				<?php submit_button( __( 'Create missing plan-advisor events', 'fooplugins-freemius-checkout' ), 'primary', 'submit', false ); ?>
+			</form>
+		<?php else : ?>
+			<p><strong><?php esc_html_e( 'All baseline plan-advisor events exist.', 'fooplugins-freemius-checkout' ); ?></strong></p>
+		<?php endif; ?>
+
+		<table class="widefat striped fooplugins-freemius-cb__table">
+			<thead><tr>
+				<th><?php esc_html_e( 'Funnel stage', 'fooplugins-freemius-checkout' ); ?></th>
+				<th><?php esc_html_e( 'JavaScript event', 'fooplugins-freemius-checkout' ); ?></th>
+				<th><?php esc_html_e( 'Conversion Bridge type', 'fooplugins-freemius-checkout' ); ?></th>
+				<th><?php esc_html_e( 'Status', 'fooplugins-freemius-checkout' ); ?></th>
+				<th><?php esc_html_e( 'Validation', 'fooplugins-freemius-checkout' ); ?></th>
+			</tr></thead>
+			<tbody>
+			<?php foreach ( $definitions as $requirement => $definition ) : ?>
+				<?php
+				$requirement_matches = $matches[ $requirement ];
+				$issues              = array();
+				if ( ! empty( $requirement_matches ) ) {
+					$issues = fooplugins_freemius_checkout_cb_validate_event( $requirement_matches[0]['event'], $definition );
+					if ( count( $requirement_matches ) > 1 ) {
+						$issues[] = __( 'Duplicate event for this plan-advisor stage.', 'fooplugins-freemius-checkout' );
+					}
+				}
+				?>
+				<tr>
+					<td><strong><?php echo esc_html( $definition['label'] ); ?></strong><p class="description"><?php echo esc_html( $definition['description'] ); ?></p></td>
+					<td><code><?php echo esc_html( $definition['event'] ); ?></code></td>
+					<td><code><?php echo esc_html( $definition['type'] ); ?></code></td>
+					<td>
+						<?php if ( empty( $requirement_matches ) ) : ?>
+							<span class="fooplugins-freemius-cb__status is-missing"><?php esc_html_e( 'Missing', 'fooplugins-freemius-checkout' ); ?></span>
+						<?php elseif ( empty( $issues ) ) : ?>
+							<span class="fooplugins-freemius-cb__status is-valid"><?php esc_html_e( 'Valid', 'fooplugins-freemius-checkout' ); ?></span>
+						<?php else : ?>
+							<span class="fooplugins-freemius-cb__status is-warning"><?php esc_html_e( 'Needs attention', 'fooplugins-freemius-checkout' ); ?></span>
+						<?php endif; ?>
+					</td>
+					<td>
+						<?php if ( empty( $requirement_matches ) ) : ?>
+							<?php esc_html_e( 'No matching Conversion Bridge event was found.', 'fooplugins-freemius-checkout' ); ?>
+						<?php elseif ( empty( $issues ) ) : ?>
+							<?php esc_html_e( 'Configuration matches the required plan-advisor event.', 'fooplugins-freemius-checkout' ); ?>
+						<?php else : ?>
+							<ul class="fooplugins-freemius-cb__issues"><?php foreach ( $issues as $issue ) : ?><li><?php echo esc_html( $issue ); ?></li><?php endforeach; ?></ul>
+						<?php endif; ?>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+	</div>
+	<?php
+}
+
+function fooplugins_freemius_checkout_cb_render_docs_cta_panel() {
+	$definitions = fooplugins_freemius_checkout_cb_docs_cta_events();
+	$events      = fooplugins_freemius_checkout_cb_get_custom_events();
+	$matches     = fooplugins_freemius_checkout_cb_get_docs_cta_matches( $events, $definitions );
+	$missing     = fooplugins_freemius_checkout_cb_count_missing( $matches );
+	?>
+	<div class="fooplugins-freemius-cb__panel">
+		<h2><?php esc_html_e( 'Documentation CTA bridge', 'fooplugins-freemius-checkout' ); ?></h2>
+		<p><?php esc_html_e( 'These two events measure qualified impressions and clicks for commercial CTA modules on documentation pages. The companion plugin remains the event source.', 'fooplugins-freemius-checkout' ); ?></p>
+
+		<?php if ( ! fooplugins_freemius_checkout_cb_is_available() ) : ?>
+			<div class="notice notice-error inline"><p><?php esc_html_e( 'Conversion Bridge is not active or is not loaded.', 'fooplugins-freemius-checkout' ); ?></p></div>
+		<?php elseif ( $missing > 0 ) : ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<?php wp_nonce_field( 'fooplugins_freemius_checkout_cb_create_docs_cta_events' ); ?>
+				<input type="hidden" name="action" value="fooplugins_freemius_checkout_cb_create_docs_cta_events" />
+				<?php submit_button( __( 'Create missing documentation CTA events', 'fooplugins-freemius-checkout' ), 'primary', 'submit', false ); ?>
+			</form>
+		<?php else : ?>
+			<p><strong><?php esc_html_e( 'All documentation CTA events exist.', 'fooplugins-freemius-checkout' ); ?></strong></p>
+		<?php endif; ?>
+
+		<table class="widefat striped fooplugins-freemius-cb__table">
+			<thead><tr>
+				<th><?php esc_html_e( 'Funnel stage', 'fooplugins-freemius-checkout' ); ?></th>
+				<th><?php esc_html_e( 'JavaScript event', 'fooplugins-freemius-checkout' ); ?></th>
+				<th><?php esc_html_e( 'Conversion Bridge type', 'fooplugins-freemius-checkout' ); ?></th>
+				<th><?php esc_html_e( 'Status', 'fooplugins-freemius-checkout' ); ?></th>
+				<th><?php esc_html_e( 'Validation', 'fooplugins-freemius-checkout' ); ?></th>
+			</tr></thead>
+			<tbody>
+			<?php foreach ( $definitions as $requirement => $definition ) : ?>
+				<?php
+				$requirement_matches = $matches[ $requirement ];
+				$issues              = array();
+				if ( ! empty( $requirement_matches ) ) {
+					$issues = fooplugins_freemius_checkout_cb_validate_event( $requirement_matches[0]['event'], $definition );
+					if ( count( $requirement_matches ) > 1 ) {
+						$issues[] = __( 'Duplicate event for this documentation CTA stage.', 'fooplugins-freemius-checkout' );
+					}
+				}
+				?>
+				<tr>
+					<td><strong><?php echo esc_html( $definition['label'] ); ?></strong><p class="description"><?php echo esc_html( $definition['description'] ); ?></p></td>
+					<td><code><?php echo esc_html( $definition['event'] ); ?></code></td>
+					<td><code><?php echo esc_html( $definition['type'] ); ?></code></td>
+					<td>
+						<?php if ( empty( $requirement_matches ) ) : ?>
+							<span class="fooplugins-freemius-cb__status is-missing"><?php esc_html_e( 'Missing', 'fooplugins-freemius-checkout' ); ?></span>
+						<?php elseif ( empty( $issues ) ) : ?>
+							<span class="fooplugins-freemius-cb__status is-valid"><?php esc_html_e( 'Valid', 'fooplugins-freemius-checkout' ); ?></span>
+						<?php else : ?>
+							<span class="fooplugins-freemius-cb__status is-warning"><?php esc_html_e( 'Needs attention', 'fooplugins-freemius-checkout' ); ?></span>
+						<?php endif; ?>
+					</td>
+					<td>
+						<?php if ( empty( $requirement_matches ) ) : ?>
+							<?php esc_html_e( 'No matching Conversion Bridge event was found.', 'fooplugins-freemius-checkout' ); ?>
+						<?php elseif ( empty( $issues ) ) : ?>
+							<?php esc_html_e( 'Configuration matches the required documentation CTA event.', 'fooplugins-freemius-checkout' ); ?>
+						<?php else : ?>
+							<ul class="fooplugins-freemius-cb__issues"><?php foreach ( $issues as $issue ) : ?><li><?php echo esc_html( $issue ); ?></li><?php endforeach; ?></ul>
+						<?php endif; ?>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+	</div>
+	<?php
+}
+
+function fooplugins_freemius_checkout_cb_render_site_funnel_panel() {
+	$definitions = fooplugins_freemius_checkout_cb_site_funnel_events();
+	$events      = fooplugins_freemius_checkout_cb_get_custom_events();
+	$matches     = fooplugins_freemius_checkout_cb_get_site_funnel_matches( $events, $definitions );
+	$missing     = fooplugins_freemius_checkout_cb_count_missing( $matches );
+	?>
+	<div class="fooplugins-freemius-cb__panel">
+		<h2><?php esc_html_e( 'Site purchase funnel', 'fooplugins-freemius-checkout' ); ?></h2>
+		<p><?php esc_html_e( 'These three events connect pricing-card selections and verified same-page CTA destinations to GA4. The FooPlugins FSE theme remains the event source.', 'fooplugins-freemius-checkout' ); ?></p>
+
+		<?php if ( ! fooplugins_freemius_checkout_cb_is_available() ) : ?>
+			<div class="notice notice-error inline"><p><?php esc_html_e( 'Conversion Bridge is not active or is not loaded.', 'fooplugins-freemius-checkout' ); ?></p></div>
+		<?php elseif ( $missing > 0 ) : ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<?php wp_nonce_field( 'fooplugins_freemius_checkout_cb_create_site_funnel_events' ); ?>
+				<input type="hidden" name="action" value="fooplugins_freemius_checkout_cb_create_site_funnel_events" />
+				<?php submit_button( __( 'Create missing site-funnel events', 'fooplugins-freemius-checkout' ), 'primary', 'submit', false ); ?>
+			</form>
+		<?php else : ?>
+			<p><strong><?php esc_html_e( 'All site-funnel events exist.', 'fooplugins-freemius-checkout' ); ?></strong></p>
+		<?php endif; ?>
+
+		<table class="widefat striped fooplugins-freemius-cb__table">
+			<thead><tr>
+				<th><?php esc_html_e( 'Funnel stage', 'fooplugins-freemius-checkout' ); ?></th>
+				<th><?php esc_html_e( 'JavaScript event', 'fooplugins-freemius-checkout' ); ?></th>
+				<th><?php esc_html_e( 'Conversion Bridge type', 'fooplugins-freemius-checkout' ); ?></th>
+				<th><?php esc_html_e( 'Status', 'fooplugins-freemius-checkout' ); ?></th>
+				<th><?php esc_html_e( 'Validation', 'fooplugins-freemius-checkout' ); ?></th>
+			</tr></thead>
+			<tbody>
+			<?php foreach ( $definitions as $requirement => $definition ) : ?>
+				<?php
+				$requirement_matches = $matches[ $requirement ];
+				$issues              = array();
+				if ( ! empty( $requirement_matches ) ) {
+					$issues = fooplugins_freemius_checkout_cb_validate_event( $requirement_matches[0]['event'], $definition );
+					if ( count( $requirement_matches ) > 1 ) {
+						$issues[] = __( 'Duplicate event for this site-funnel stage.', 'fooplugins-freemius-checkout' );
+					}
+				}
+				?>
+				<tr>
+					<td><strong><?php echo esc_html( $definition['label'] ); ?></strong><p class="description"><?php echo esc_html( $definition['description'] ); ?></p></td>
+					<td><code><?php echo esc_html( $definition['event'] ); ?></code></td>
+					<td><code><?php echo esc_html( $definition['type'] ); ?></code></td>
+					<td>
+						<?php if ( empty( $requirement_matches ) ) : ?>
+							<span class="fooplugins-freemius-cb__status is-missing"><?php esc_html_e( 'Missing', 'fooplugins-freemius-checkout' ); ?></span>
+						<?php elseif ( empty( $issues ) ) : ?>
+							<span class="fooplugins-freemius-cb__status is-valid"><?php esc_html_e( 'Valid', 'fooplugins-freemius-checkout' ); ?></span>
+						<?php else : ?>
+							<span class="fooplugins-freemius-cb__status is-warning"><?php esc_html_e( 'Needs attention', 'fooplugins-freemius-checkout' ); ?></span>
+						<?php endif; ?>
+					</td>
+					<td>
+						<?php if ( empty( $requirement_matches ) ) : ?>
+							<?php esc_html_e( 'No matching Conversion Bridge event was found.', 'fooplugins-freemius-checkout' ); ?>
+						<?php elseif ( empty( $issues ) ) : ?>
+							<?php esc_html_e( 'Configuration matches the required site-funnel event.', 'fooplugins-freemius-checkout' ); ?>
+						<?php else : ?>
+							<ul class="fooplugins-freemius-cb__issues"><?php foreach ( $issues as $issue ) : ?><li><?php echo esc_html( $issue ); ?></li><?php endforeach; ?></ul>
+						<?php endif; ?>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+	</div>
+	<?php
+}
+
 function fooplugins_freemius_checkout_cb_render_tab() {
 	fooplugins_freemius_checkout_cb_render_diagnostics_panel();
+	fooplugins_freemius_checkout_cb_render_advisor_panel();
+	fooplugins_freemius_checkout_cb_render_docs_cta_panel();
+	fooplugins_freemius_checkout_cb_render_site_funnel_panel();
 
 	$products    = fooplugins_freemius_checkout_cb_get_products();
 	$active_slug = fooplugins_freemius_checkout_cb_get_active_product_slug();
